@@ -69,7 +69,7 @@ Any `UnitSpawner` can contain one or more `altSpawn` child nodes (selectable via
 
 ---
 
-## 2. All 95 Verified `unitID`s (Case-Sensitive!)
+## 2. All 96 Verified `unitID`s (Case-Sensitive!)
 
 ### Player & Multiplayer Spawns
 
@@ -171,12 +171,13 @@ Any `UnitSpawner` can contain one or more `altSpawn` child nodes (selectable via
 | :--- | :--- | :--- |
 | **Static SAM Launchers** | `PatriotLauncher`, `AlliedBackstopSAM` | `SamBattery1` |
 | **Static SAM Radars** | `PatRadarTrailer`, `BSTOPRadar` | `SamFCR`, `SamFCR2` |
-| **Early Warning Radars** | `AlliedEWRadar` | `ewRadarPyramid`, `ewRadarSphere` |
-| **Static AAA / CIWS** | — | `staticAAA-20x2`, `staticCIWS` |
+| **Early Warning Radars** | `AlliedEWRadar`, `ewRadarSphere` | `ewRadarPyramid` |
+| **Static AAA / CIWS** | `staticCIWS` | `staticAAA-20x2` |
+| **Static UCAV Launcher** | — | `staticUcavLauncher` |
 | **IR Missile Defense** | `aIRMDlauncher` | `eIRMDlauncher` |
 | **EW Decoys** | `staticDecoyLauncherA`, `aDecoyRadarTransmitter` | `staticDecoyLauncher`, `eDecoyRadarTransmitter` |
 | **Ballistic Missile Silos** | `missileSilo_a` | `missileSilo_e` |
-| **Bunkers / Buildings** | `bunkerHillsideAllied`, `alliedCylinderTent`, `factory1` | `bunker1`, `bunker2`, `bunkerHillside`, `cylinderTent`, `factory1e` |
+| **Bunkers / Buildings** | `bunker2`, `bunkerHillsideAllied`, `alliedCylinderTent`, `factory1` | `bunker1`, `bunkerHillside`, `cylinderTent`, `factory1e` |
 | **Rearm / Refuel Points** | `AlliedRearmRefuelPoint`, `...B`, `...C`, `...D` | `EnemyRearmRefuelPoint`, `...B`, `...C`, `...D` |
 
 ---
@@ -216,8 +217,8 @@ UnitFields
 	initialSpeed = 0
 	slotLabel = SEAD 1-1          # Optional custom slot label in MP lobby
 	slots = 2                     # 1 or 2 (2 for two-seat T-55 / AH-94 / EF-24G)
-	b_eqAssignmentMode = False    # False = allowed equips list ('equipment'); True = per-pylon forced ('forcedEquipsList')
-	equipment = fa26_gun;af_amraam;...;
+	b_eqAssignmentMode = False    # False = 'equipment' is a BLACKLIST (BANNED equips!); True = per-pylon forced ('forcedEquipsList')
+	equipment = t55_cagm-6;t55_cbu97x1;  # BLACKLIST when b_eqAssignmentMode=False (empty = all allowed! List ONLY banned weapons!)
 	forcedEquipsList = fa26_gun;free;free;...|   # Optional when b_eqAssignmentMode = True (ends with | or |<fuel>;)
 	rtbIsSpawn = False            # True = RTB points to spawn pad
 	limitedLives = True           # True | False
@@ -290,7 +291,7 @@ UnitFields
   - `equips = BSM-66LR;` (missile variant: `BSM-66;` / `BSM-66LR;` / `ASM-66LR;` / `PAC-3;` / `MAD-4 Missile;` / `MAD-4A Missile;` / `FLKM-100;`)
 - **EW / EMWS Coordinator (`EMWSTruck`, `AMWSTruck Variant`)** adds:
   - `radarUnits = ...;`, `decoyUnits = ...;`, `defenseUnits = ...;`, `jammerUnits = ...;`, `unitsToDefend = ...;` (all semicolon-delimited `unitInstanceID` lists).
-- **Buildings (`cylinderTent`, `alliedCylinderTent`, `factory1`, `factory1e`)** add: `combatTarget = True|False`.
+- **Buildings (`cylinderTent`, `alliedCylinderTent`, `factory1`, `factory1e`)** add: `combatTarget = True|False`. **Footprint warning:** `cylinderTent` / `alliedCylinderTent` are huge Quonset hangars (**~40 m wide × ~100 m long along local Z at `yaw = 0°`**, `override_physical_radius = 51.3 m`); space them ≥ 55 m side-to-side and ≥ 115 m end-to-end so they never clip into each other or perimeter walls (`bunker1` ≈ 24 m, `bunker2` ≈ 20 m).
 
 ### AI Ships (`AlliedCarrier`, `AlliedAAShip`, `EscortCruiser`, `EnemyCarrier`, `DroneMissileCruiser`, etc.)
 ```text

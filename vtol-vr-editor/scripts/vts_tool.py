@@ -15,6 +15,7 @@ import argparse
 import collections
 import dataclasses
 import pathlib
+import shutil
 import sys
 from typing import Iterable
 
@@ -89,6 +90,40 @@ def decode_vtol_bytes(raw: bytes) -> tuple[str, bool]:
         return raw.decode("utf-8", errors="replace"), False
     decoded = bytes((b - 88) & 0xFF for b in raw)
     return decoded.decode("utf-8", errors="replace"), True
+
+
+def decode_vtol_binary(raw: bytes) -> tuple[bytes, bool]:
+    """Decode Workshop +88 binary media (.pngb/.jpgb) safely. Returns (bytes, was_encoded)."""
+    if raw.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff")):
+        return raw, False
+    return bytes((b - 88) & 0xFF for b in raw), True
+
+
+def unpack_map_dir(src_dir: pathlib.Path, dst_dir: pathlib.Path) -> list[str]:
+    """Unpack a Workshop/local VTOL VR map folder (.vtmb/.pngb/.jpgb -> .vtm/.png/.jpg) for CustomMaps."""
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    written: list[str] = []
+    for p in sorted(src_dir.iterdir()):
+        if not p.is_file():
+            continue
+        suf = p.suffix.lower()
+        if suf in (".vtmb", ".vtm"):
+            text, _ = decode_vtol_bytes(p.read_bytes())
+            text = text.replace("\r\n", "\n").replace("\r", "\n")
+            out = dst_dir / (p.stem + ".vtm")
+            out.write_bytes(text.encode("utf-8"))
+            written.append(out.name)
+        elif suf in (".pngb", ".jpgb"):
+            data, _ = decode_vtol_binary(p.read_bytes())
+            out = dst_dir / (p.stem + suf[:-1])
+            out.write_bytes(data)
+            written.append(out.name)
+        elif suf in (".png", ".jpg", ".jpeg", ".cfg"):
+            out = dst_dir / p.name
+            if p.resolve() != out.resolve():
+                shutil.copy2(p, out)
+            written.append(out.name)
+    return written
 
 
 def encode_vtol_bytes(text: str, packed: bool = False) -> bytes:
@@ -293,15 +328,16 @@ def make_display_message(text: str, duration: float = 6.0, team: str | None = No
 class VTSDocument:
     """High-level wrapper over a CustomScenario ConfigNode for safe inspection, editing & validation."""
 
-    def __init__(self, root: ConfigNode, was_packed: bool = False):
+    def __init__(self, root: ConfigNode, was_packed: bool = False, has_crlf: bool = False):
         self.root = root
         self.was_packed = was_packed
+        self.has_crlf = has_crlf
 
     @classmethod
     def load(cls, path: str | pathlib.Path) -> VTSDocument:
         p = pathlib.Path(path)
         text, packed = decode_vtol_bytes(p.read_bytes())
-        return cls(parse_config_node(text), was_packed=packed)
+        return cls(parse_config_node(text), was_packed=packed, has_crlf=("\r" in text))
 
     def save(self, path: str | pathlib.Path, packed: bool | None = None) -> None:
         p = pathlib.Path(path)
@@ -618,8 +654,12 @@ class VTSDocument:
         errors: list[str] = []
         warnings: list[str] = []
         r = self.root
+        if self.has_crlf:
+            errors.append("File contains CR/CRLF (\\r\\n) line endings; VTOL VR requires pure LF (\\n) or values like campaignID/vehicle break on load")
         if r.name != "CustomScenario":
             return errors, warnings
+        if r.get("addNewEquips") not in ("Add", "Omit"):
+            warnings.append("CustomScenario missing 'addNewEquips' (set 'Add' by default or 'Omit') — VTOL VR 1.13+ forces ScenarioInfoWindow open on load when Undefined")
 
         # Collect ID registries & detect duplicates
         def collect_ids(sec_name: str, child_name: str, key: str = "id") -> set[str]:
@@ -823,13 +863,17 @@ def main(argv: list[str] | None = None) -> int:
     p_val = sub.add_parser("validate", help="Validate syntax, IDs, references, and VTOL VR logic traps")
     p_val.add_argument("file", type=pathlib.Path)
 
-    p_dec = sub.add_parser("decode", help="Decode Workshop +88 .vtsb/.vtcb/.vtmb to plaintext")
+    p_dec = sub.add_parser("decode", help="Decode Workshop +88 .vtsb/.vtcb/.vtmb/.pngb/.jpgb to local editable file")
     p_dec.add_argument("src", type=pathlib.Path)
     p_dec.add_argument("dst", type=pathlib.Path)
 
     p_enc = sub.add_parser("encode", help="Encode plaintext .vts/.vtc/.vtm to Workshop +88 format")
     p_enc.add_argument("src", type=pathlib.Path)
     p_enc.add_argument("dst", type=pathlib.Path)
+
+    p_umap = sub.add_parser("unpack-map", help="Unpack a Workshop map folder (.vtmb/.pngb -> .vtm/.png) for CustomMaps")
+    p_umap.add_argument("src_dir", type=pathlib.Path)
+    p_umap.add_argument("dst_dir", type=pathlib.Path)
 
     args = parser.parse_args(argv)
 
@@ -851,17 +895,26 @@ def main(argv: list[str] | None = None) -> int:
         return 1 if errors else 0
 
     if args.cmd == "decode":
-        text, was_packed = decode_vtol_bytes(args.src.read_bytes())
         args.dst.parent.mkdir(parents=True, exist_ok=True)
-        args.dst.write_text(text, encoding="utf-8")
+        if args.src.suffix.lower() in (".pngb", ".jpgb"):
+            data, was_packed = decode_vtol_binary(args.src.read_bytes())
+            args.dst.write_bytes(data)
+        else:
+            text, was_packed = decode_vtol_bytes(args.src.read_bytes())
+            args.dst.write_bytes(text.replace("\r\n", "\n").replace("\r", "\n").encode("utf-8"))
         print(f"Decoded {args.src} -> {args.dst} (was_packed={was_packed})")
         return 0
 
     if args.cmd == "encode":
-        text = args.src.read_text(encoding="utf-8")
+        text = args.src.read_text(encoding="utf-8").replace("\r\n", "\n")
         args.dst.parent.mkdir(parents=True, exist_ok=True)
         args.dst.write_bytes(encode_vtol_bytes(text, packed=True))
         print(f"Encoded {args.src} -> {args.dst} (+88 byte shift)")
+        return 0
+
+    if args.cmd == "unpack-map":
+        files = unpack_map_dir(args.src_dir, args.dst_dir)
+        print(f"Unpacked map {args.src_dir} -> {args.dst_dir} ({len(files)} files: {', '.join(files)})")
         return 0
 
     return 0

@@ -331,6 +331,13 @@ Invoke via `EventTarget(targetType=System, targetID=0, methodName=FireRandomEven
 ## 6. `OBJECTIVES` & `OBJECTIVES_OPFOR`
 
 > **Global ID rule**: `OBJECTIVES` (Allied) and `OBJECTIVES_OPFOR` (MP Enemy) share a **single global `objectiveID` namespace** — never reuse an `objectiveID` across the two sections!
+>
+> **Cockpit MFD UI & start-mode guidelines**:
+> - **Default to `startMode = Immediate` for combat objectives and `startMode = Final` for RTB** unless sequential gating (`PreReqs`/`Triggered`) is explicitly requested; set `autoSetWaypoint = True` on the priority initial objective (`False` on other `Immediate` objectives) and `True` on the `Final` RTB objective. Never set RTB to `Immediate`—VTOL VR's MFD OBJ tab focuses the last `Immediate` objective started on frame 0, so an `Immediate` RTB hijacks initial MFD focus onto the final page.
+> - Keep `objectiveName` **short (≤ ~20 chars)** (e.g. `Destroy Convoy`, `Destroy Staging`, `RTB to Sentinel AB`). VTOL VR automatically appends ` (X/Y)` (and a `min` clause when `minRequired < total`) on `Destroy` objectives, and marks `required = False` as optional—long names or redundant `(Optional)` tags wrap and spill over `objectiveInfo` on the small MFD!
+> - Set `minRequired` equal to total targets for vehicles/structures unless partial completion is truly needed (avoiding the extra `min` text).
+> - Keep `objectiveInfo` short and simple (one brief sentence, no ranges/distances) to fit the small MFD box.
+> - Skip initial-spawn `DisplayMessage` banners (`TimedEventGroup`) and verbose `DisplayMessage` pop-ups on `completeEvent`—VTOL VR's briefing, MFD checklist, and built-in audio ding are sufficient unless an urgent tactical warning is needed.
 
 ```text
 Objective

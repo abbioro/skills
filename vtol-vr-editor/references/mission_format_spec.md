@@ -64,6 +64,7 @@ NodeName
 5. **Booleans**: Capitalized C# `True` / `False`.
 6. **Empty / Unset references**: Some fields use `null` (e.g., `waypoint = null`, `unitGroup = null`, `defaultPath = null`, `defaultOrbitPoint = null`, `methodParameters = null`), while others use empty string `` (e.g., `rtbDestination = `, `campaignID = `, `spawnFlags = `). Follow the exact convention per field below.
 7. **Text interpolation**: Strings in `objectiveInfo`, `DisplayMessage`, etc. can embed live Global Value integers using `%gv-<id>%` (e.g. `objectiveInfo = Timer: %gv-73%`).
+8. **Unix LF (`\n`) line endings ONLY**: Always serialize `.vts`, `.vtc`, and `.vtm` files with pure `\n` (never Windows CRLF `\r\n`!). VTOL VR's ConfigNode parser splits on `\n` only, so trailing `\r` characters stay appended to scalar values (breaking `campaignID`, `vehicle` lookup, etc., and causing `ScenarioInfoWindow.Open()` `NullReferenceException` crashes in the Mission Editor). In Python on Windows, write via `VTSDocument.save()`, `write_bytes(text.encode("utf-8"))`, or `write_text(..., newline="\n")`.
 
 ---
 
@@ -77,11 +78,18 @@ Mission coordinates in `.vts` (`globalPosition`, `globalPoint`, `globalPos`, `po
   - `Z`: North (meters), `[0, mapSize * 3072]`
 - **Rotation**: `(pitch, headingDeg, roll)` — `0°` = North (`+Z`), `90°` = East (`+X`), `180°` = South (`-Z`), `270°` = West (`-X`).
 - **Map scale**: `1 chunk = 3072 m`, `20 px/chunk = 153.6 m/px`. A standard `mapSize = 64` map spans `196,608 m × 196,608 m` (`1281 × 1281` heightmap px).
-- **Height sampling**: Ground units, static objects, and ground waypoints should sit at the map terrain height `Y = terrain_elevation(X, Z)` (or ship deck height on carriers, e.g., `AlliedCarrier` deck `Y ≈ 19.0 m` with hull at `Y = -5` or `0`). If you have the map folder locally, you can sample exact `(X, Z) -> Y` elevation using the workspace `vtolmap` package or heightmap PNGs.
-- **Airbase / Airport references (`map:N` vs `unit:N`)**:
+- **Height sampling (CRITICAL: Prefer `height0..3.png` over `height.png`!)**:
+  - Single-file `height.png` is 8-bit quantized (`6080 / 255 = 23.84 m`/step!), causing `StaticObjects` to float or sink on gentle slopes!
+  - Whenever a map folder contains **`height0.png`, `height1.png`, `height2.png`, `height3.png`** (4-layer 10-bit heightmap), compute base terrain elevation (~1 cm precision!) by summing their red/grayscale channels:
+    `Y = -80.0 + (R0 + R1 + R2 + R3) / (4.0 * 255.0) * 6080.0` (bilinear interpolation with `fx = (X/worldSize)*(W-1)`, `fy = (1 - Z/worldSize)*(H-1)`).
+  - **Apply `StaticPrefab` `VTTModFlatRect` flattening to the discrete vertex grid FIRST, then uniform `NW–SE` triangulate (CRITICAL — `0.0006 m` accuracy!):** In-game, `airbase1`, `airbase2`, `airbase3`, and `dock1` modify the discrete `153.6 m` terrain grid vertices (`g_flat[iy, ix]`) BEFORE Unity triangulates each quad (`dock1`: `center=(0,-206)`, `extents=(223.63,150)`, `radius=71`; `airbase1`: `(288.73,-122.06)`, `(905.4,1795.76)`, `579.7`; `airbase2`: `(72,26.42)`, `(791.2,1534.7)`, `550`; `airbase3`: `(428,-314)`, `(1660.1,2042.17)`, `580`). Transform each vertex `(X - pos.x, Z - pos.z)` into prefab local XZ (`lx = dx*cos(yaw) - dz*sin(yaw)`, `lz = dx*sin(yaw) + dz*cos(yaw)`), compute `dist = hypot(max(|lx-cx|-ex, 0), max(|lz-cz|-ez, 0))`, and blend `h = pos.y + min(1, dist/radius)*(h - pos.y)` on the vertex grid. Then interpolate every `(X, Z)` inside quad `(x0, y0)` using VTOL VR's **uniform `NW–SE` `(0,0)–(1,1)` diagonal** on every cell (`if tx >= ty: v00 + tx*(v10-v00) + ty*(v11-v10)` else `v00 + tx*(v11-v01) + ty*(v01-v00)` — NOT bilinear and NOT checkerboard!). For tracked ground units (`enemyMBT1`, `alliedMBT1`, `SAAW`, `Artillery`, `slmrmLauncher`, `slmrmRadar`), also add their prefab `height_from_surface = +0.57 m` to `globalPosition.y`.
+  - **Terrain-contour pitch/roll for `StaticObjects`**: Static objects do NOT auto-snap to terrain tilt in-game. For walls, barriers, Hescos, tents, crates, and helipads on sloped ground, sample `(dh_dx, dh_dz)` from the 4-layer heightmap and set Unity left-handed Euler `rotation = (pitch, yaw, roll)` where `pitch = -atan(dh_dx*sin(yaw) + dh_dz*cos(yaw))` and `roll = +atan(dh_dx*cos(yaw) - dh_dz*sin(yaw))` (sink ~0.15 m to prevent corner gaps). Keep tall vertical props (`WatchTower`, `FuelTank`, `Destructible_OilContainer`) upright `(0, yaw, 0)` sunk ~0.2–0.25 m.
+  - **`BezierRoads` convoy & road `PATH` elevation**: Raised road embankments follow quadratic Bezier curves `B(t) = (1-t)²·a + 2(1-t)t·m + t²·b` (orienting each segment `(s, m, e)` vs `(e, m, s)` in travel order!). Never use sparse linear chords between `s` endpoints (chords dip underneath hill crests and trap vehicles inside the road embankment). Sample dense points along `B(t)`, lift road `PATH` points to `max(B(t).y, terrainY) + 0.8 m`, and spawn road vehicles at `max(B(t).y, terrainY) + 1.5 m` so they drop cleanly onto the top of the asphalt road collider.
+- **Airbase / Airport references (`map:N` vs `unit:N`) & Pavement Elevation**:
   - `map:<id>` refers to a `StaticPrefab` (`airbase1`, `airbase2`, `airbase3`, etc.) with `id = <id>` in `<mapID>.vtm`!
   - `unit:<unitInstanceID>` refers to a carrier/ship unit in `UNITS` (e.g., `unit:2` for `AlliedCarrier`).
   - `wpt:<id>` (in `rtbWptID` / `refuelWptID`) refers to a `WAYPOINT` `id`.
+  - **CRITICAL — Airbase concrete slab height (`+1.91 m`):** `airbase1`, `airbase2`, and `airbase3` flatten terrain to `StaticPrefab.globalPos.y`, but their asphalt/hangar floor mesh sits **`~+1.91 m` above `globalPos.y`** (hangar wall footings at `+1.41–1.50 m`, offices/doors/markings at `+1.87–2.02 m`). Always place `PlayerSpawn` / `MultiplayerSpawn` (and parked airbase aircraft) at **`base.globalPos.y + 2.0 m`**—spawning at raw `globalPos.y` embeds gear inside the concrete collider and causes violent physics jerking on spawn.
 
 *(For full `.vtm` terrain/heightmap/road specification, see `.agents/skills/vtolvr-map-generator/references/format_spec.md`.)*
 
@@ -135,7 +143,8 @@ Each mission in the campaign sits in its own subfolder `<campaignFolder>/<scenar
 | | `mapID` | string | Matches `<mapID>.vtm` / built-in map ID |
 | | `vehicle` | `AV-42C` \| `F/A-26B` \| `F-45A` \| `AH-94` \| `T-55` \| `EF-24G` | Single-player aircraft (see MP spawns for multi-aircraft MP) |
 | **Equipment & Budget** | `allowedEquips` | `id1;id2;...;` | Single-player allowed weapons/pods |
-| | `forcedEquips` | `hp0;hp1;...;` | Per-hardpoint forced loadout (empty slots are `;`) |
+| | `forcedEquips` | `;;;;;;;` or `hp0;hp1;...;` | Per-hardpoint forced loadout (use `;;;;;;;` when unused, not empty string) |
+| | `addNewEquips` | `Add` \| `Omit` | **Required in VTOL VR 1.13+** (default `Add`); omitting it (`Undefined`) forces `ScenarioInfoWindow` open on editor load |
 | | `forceEquips` | `True` / `False` | Lock player to `forcedEquips` |
 | | `normForcedFuel` | float `0.0`–`1.0` | Forced fuel fraction when `forceEquips = True` |
 | | `equipsConfigurable` | `True` / `False` | Allow player to change loadout in briefing |
@@ -333,6 +342,9 @@ StaticObjects
 
 **28 Verified Built-In `prefabID`s**:
 - **Barriers & Fortifications**: `HescoX4`, `HescoX8`, `HescoX8T`, `HescoX16`, `HescoX16T`, `ConcreteBarrierX1`, `ConcreteBarrierX3`, `ConcreteBarrierX7`, `ConcreteWallX1`, `ConcreteWallX3`, `ConcreteWallX5`, `WatchTower`
+  - **CRITICAL Orientation & Length Rule (verified in-game)**: At `rotation = (0, 0, 0)`, every linear barrier/wall prefab runs **North–South (long axis along local Z)**! Set **`rotation = (0, 0, 0)`** for West/East perimeter walls (running N–S) and **`rotation = (0, 90, 0)`** for North/South perimeter walls (running E–W).
+  - **Verified Piece Lengths & Seamless Tiling Pitches (measured in-game)**: `HescoX4` ≈ 5.6 m (`5.5 m` pitch), `HescoX8` / `HescoX8T` ≈ 11.2 m (`11.0 m` pitch), `HescoX16` / `HescoX16T` ≈ 22.4 m (`22.0 m` pitch; ~1.4 m per gabion cell), `ConcreteBarrierX1` = 2 m, `ConcreteBarrierX3` = 6 m, `ConcreteBarrierX7` = 14 m (`14.0 m` pitch), `ConcreteWallX1` ≈ 4.9 m, `ConcreteWallX3` ≈ 14.7 m, `ConcreteWallX5` ≈ 24.4 m (`24.0 m` pitch).
+  - **U-Shaped Revetment Orientation (SAMs / Artillery)**: Always orient the **closed front blast wall facing the enemy/threat approach axis** and the **open side to the rear** (for resupply access), keeping ~12–14 m clearance from the unit center so radar/launcher outriggers don't clip the walls.
 - **Base & Pad Props**: `FarpA`, `helipad`, `helipadSmall`, `MilTent`, `CargoCrate`, `FuelTank`, `platform0_1x1`, `platform1`, `platform2_2x2`, `VTOL4Crashed`, `ewRadarBuilding`
 - **Destructibles**: `DestrTower`, `Destructible_Crane`, `Destructible_OilContainer`, `Destructible_OilRig` (can be checked with `SCCStaticObject` -> `SCC_IsDestroyed` and destroyed via `EventTarget(targetType=Static_Object, methodName=VTE_Destroy)`)
 - **Spectator**: `StaticSpectatorSpot` (uses `Options` child with `pointName`, `team`, `bothTeams`)
