@@ -1,6 +1,6 @@
 # VTOL VR Logic, Triggers, Conditionals, Objectives & Actions Reference
 
-Empirically verified across **7,978 `CONDITIONAL`s**, **3,951 `ConditionalAction`s**, **2,437 `TriggerEvent`s**, **2,299 `EventSequence`s**, **1,053 `TimedEventGroup`s**, **92 `RandomEvent`s**, **1,432 `GlobalValue`s**, and **2,721 `Objective`s** in `reference/`.
+Empirically verified across **7,978 `CONDITIONAL`s**, **3,951 `ConditionalAction`s**, **2,437 `TriggerEvent`s**, **2,299 `EventSequence`s**, **1,053 `TimedEventGroup`s**, **92 `RandomEvent`s**, **1,432 `GlobalValue`s**, and **2,721 `Objective`s**.
 
 ---
 

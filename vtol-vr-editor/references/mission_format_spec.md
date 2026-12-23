@@ -1,6 +1,6 @@
 # VTOL VR Mission, Campaign & Map Format Specification
 
-Empirically verified against **270 missions** (`.vtsb` / `.vts`, VTOL VR `0.0.14` through `1.12.6f1`), **41 campaigns** (`.vtcb` / `.vtc`), and **123 custom maps** (`.vtmb` / `.vtm`) in `reference/`.
+Empirically verified against **270 missions** (`.vtsb` / `.vts`, VTOL VR `0.0.14` through `1.12.6f1`), **41 campaigns** (`.vtcb` / `.vtc`), and **123 custom maps** (`.vtmb` / `.vtm`).
 
 ---
 
@@ -90,8 +90,6 @@ Mission coordinates in `.vts` (`globalPosition`, `globalPoint`, `globalPos`, `po
   - `unit:<unitInstanceID>` refers to a carrier/ship unit in `UNITS` (e.g., `unit:2` for `AlliedCarrier`).
   - `wpt:<id>` (in `rtbWptID` / `refuelWptID`) refers to a `WAYPOINT` `id`.
   - **CRITICAL — Airbase concrete slab height (`+1.91 m`):** `airbase1`, `airbase2`, and `airbase3` flatten terrain to `StaticPrefab.globalPos.y`, but their asphalt/hangar floor mesh sits **`~+1.91 m` above `globalPos.y`** (hangar wall footings at `+1.41–1.50 m`, offices/doors/markings at `+1.87–2.02 m`). Always place `PlayerSpawn` / `MultiplayerSpawn` (and parked airbase aircraft) at **`base.globalPos.y + 2.0 m`**—spawning at raw `globalPos.y` embeds gear inside the concrete collider and causes violent physics jerking on spawn.
-
-*(For full `.vtm` terrain/heightmap/road specification, see `.agents/skills/vtolvr-map-generator/references/format_spec.md`.)*
 
 ---
 

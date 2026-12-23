@@ -20,7 +20,7 @@ Work directly with VTOL VR mission (`.vts` / `.vtsb`) and campaign (`.vtc` / `.v
   - **Why**: 100% lossless round-trip of all VTOL VR 1.12+ features (EF-24G, T-55, EW/EMWS, custom static objects, complex `ConditionalAction`/`SEQUENCE` graphs, multiplayer), zero dropped fields, zero external dependency drift, and built-in referential validation.
 - **Optional: `pytol` (`pip install pytol`)**
   - **Consider only when**: The user explicitly wants to *procedurally generate* a brand-new mission from scratch using `pytol`'s Python mission-builder API and heightmap/city/road placement helpers.
-  - **Caveat**: `pytol` is not installed by default in this workspace and is aimed at fresh procedural generation rather than lossless editing of existing Workshop missions. For reading map terrain heights locally, you can also use the workspace's own `vtolmap` package (`vtolmap.io`).
+  - **Caveat**: `pytol` is optional and aimed at fresh procedural generation rather than lossless editing of existing Workshop missions. For sampling map terrain heights locally, compute directly from the map's `height0..3.png` + `.vtm` using the exact mesh rules in Rule 10 below (no external packages beyond Pillow/numpy needed).
 
 ## Reference Docs (Read On Demand)
 
@@ -94,8 +94,10 @@ Work directly with VTOL VR mission (`.vts` / `.vtsb`) and campaign (`.vtc` / `.v
 ### 1. Inspect the Mission First
 
 ```powershell
-uv run python .agents/skills/vtol-vr-editor/scripts/vts_tool.py inspect <path/to/mission.vts_or_vtsb>
+python <skill_dir>/scripts/vts_tool.py inspect <path/to/mission.vts_or_vtsb>
 ```
+
+*(Where `<skill_dir>` is the directory containing this `SKILL.md`. `vts_tool.py` uses Python stdlib only — no external dependencies or `uv` required.)*
 
 This prints scenario metadata, player/MP spawns, unit counts, waypoints, paths, unit groups, logic counts, objectives, and the **next free ID** in every namespace.
 
@@ -104,7 +106,7 @@ This prints scenario metadata, player/MP spawns, unit counts, waypoints, paths, 
 ### 2. Plan IDs, Coordinates & Wiring
 
 - Consult the relevant reference doc(s) for exact `unitID`, `UnitFields`, `COMP`, `Objective`, or `EventTarget` signatures—never guess parameter names or types.
-- If placing ground units or ground waypoints on a custom map in the workspace, sample terrain elevation `Y` from the map's heightmap (or match nearby existing ground units/waypoints).
+- If placing ground units or ground waypoints on a custom map, sample terrain elevation `Y` from the map's heightmap (or match nearby existing ground units/waypoints).
 - Allocate fresh IDs using `doc.next_*_id()` so existing IDs are never clobbered.
 
 ### 3. Apply Edits Programmatically with `vts_tool.py`
@@ -113,7 +115,7 @@ Write a short Python edit script importing `vts_tool` (or edit via `VTSDocument`
 
 ```python
 import sys
-sys.path.insert(0, ".agents/skills/vtol-vr-editor/scripts")
+sys.path.insert(0, "<skill_dir>/scripts")  # directory containing this skill's scripts/vts_tool.py
 from vts_tool import (
     VTSDocument, ConfigNode, make_event_target, make_display_message,
     make_param, nato_group_target_id,
@@ -143,7 +145,7 @@ For quick, small scalar tweaks on an already-plaintext `.vts` (e.g. changing `ba
 ### 4. Validate Before Finishing (Required!)
 
 ```powershell
-uv run python .agents/skills/vtol-vr-editor/scripts/vts_tool.py validate <path/to/edited_mission.vts>
+python <skill_dir>/scripts/vts_tool.py validate <path/to/edited_mission.vts>
 ```
 
 Verify **0 errors** (and confirm any warnings are pre-existing rather than introduced by your edit).
@@ -156,5 +158,5 @@ Verify **0 errors** (and confirm any warnings are pre-existing rather than intro
   `<SteamLibrary>\steamapps\common\VTOL VR\CustomScenarios\Campaigns\<campaignID>\<scenarioID>\` (with `<campaignID>.vtc` in `<campaignID>\`).
 - **Custom maps (`mapID`)**: Local `CustomMaps\<mapID>\` ONLY loads **unpacked** `<mapID>.vtm` (LF-only) and `height.png` — NOT Workshop `.vtmb`/`.pngb` files! If sourcing a map from a Workshop dump, unpack it first before copying into `<SteamLibrary>\steamapps\common\VTOL VR\CustomMaps\<mapID>\` (or bundling in the campaign folder):
   ```powershell
-  uv run python C:\Users\abbi\.gemini\config\skills\vtol-vr-editor\scripts\vts_tool.py unpack-map <src_map_dir> <dst_map_dir>
+  python <skill_dir>/scripts/vts_tool.py unpack-map <src_map_dir> <dst_map_dir>
   ```

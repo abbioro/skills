@@ -1,6 +1,6 @@
 # VTOL VR Units, UnitFields & Equipment Reference
 
-Empirically verified across **44,043 `UnitSpawner` instances** and **270 missions** in `reference/`.
+Empirically verified across **44,043 `UnitSpawner` instances** and **270 missions**.
 
 ---
 

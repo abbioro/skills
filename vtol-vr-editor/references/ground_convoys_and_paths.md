@@ -1,6 +1,6 @@
 # VTOL VR Ground Convoys & `Path` Behavior Reference
 
-Empirically verified against all **14 missions in Fatal Skies: SoD** (`reference/2801064169`) and **241 multi-unit ground convoys** (`223` `behavior = Path`, `18` `behavior = RailPath`, `592` `UnitGroup.MovePath`, `314` `UnitGroup.SetFormation`) across the 270-mission corpus.
+Empirically verified against all **14 missions in Fatal Skies: SoD** and **241 multi-unit ground convoys** (`223` `behavior = Path`, `18` `behavior = RailPath`, `592` `UnitGroup.MovePath`, `314` `UnitGroup.SetFormation`) across a 270-mission corpus.
 
 ---
 
